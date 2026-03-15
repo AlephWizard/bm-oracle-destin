@@ -1,25 +1,17 @@
 import { runModuleMigrations } from "./migrations.mjs";
 
-const MODULE_ID = "bm-gestion-macros";
-const REQUEST_RETENTION_MS = 2 * 60 * 1000;
+const MODULE_ID = "bm-oracle-destin";
 const DEFAULT_BACKGROUND_SRC = `modules/${MODULE_ID}/images/des_destin.png`;
 const VOYANCE_CHAT_CARD_FLAG = "voyanceChatCard";
-const GM_MACRO_NAME = "Bloodman - Jet du destin";
+const GM_MACRO_NAME = "BM - Oracle du destin";
 const GM_MACRO_ICON = `modules/${MODULE_ID}/images/icon_macro_des_destin.jpg`;
 const GM_MACRO_FLAG = "autoJetDestinMacro";
 const SETTING_ENABLE_GM_MACRO = "enableGmHotbarMacro";
 const SETTING_GM_MACRO_SLOT = "gmHotbarMacroSlot";
+const SETTING_SCHEMA_VERSION = "schemaVersion";
 const GM_MACRO_SLOT_DEFAULT = 1;
 const GM_MACRO_SLOT_MIN = 1;
 const GM_MACRO_SLOT_MAX = 50;
-const TILE_MACRO_NAME = "Bloodman - Tuiles (Toggle)";
-const TILE_MACRO_ICON = `modules/${MODULE_ID}/images/icon_macro_tuile.png`;
-const TILE_MACRO_FLAG = "autoTileVisibilityMacro";
-const TILE_VISIBILITY_STATE_FLAG = "tileVisibilityHiddenState";
-const SETTING_ENABLE_TILE_MACRO = "enableTileVisibilityMacro";
-const SETTING_TILE_MACRO_SLOT = "tileVisibilityMacroSlot";
-const SETTING_SCHEMA_VERSION = "schemaVersion";
-const TILE_MACRO_SLOT_DEFAULT = 2;
 const IMAGE_DISPLAY_RETRY_DELAYS = Object.freeze([0, 120, 260]);
 const IMAGE_DISPLAY_CACHE_TTL_MS = 5 * 60 * 1000;
 const IMAGE_DISPLAY_CACHE_MAX = 512;
@@ -29,12 +21,26 @@ if (!api || typeof api.rollJetDestin !== "function") {
 } else {
   await api.rollJetDestin();
 }`;
-const TILE_MACRO_COMMAND = `const api = game.modules.get("${MODULE_ID}")?.api;
-if (!api || typeof api.toggleCurrentSceneTilesVisibility !== "function") {
-  ui.notifications?.warn("Module ${MODULE_ID} inactif ou API indisponible.");
-} else {
-  await api.toggleCurrentSceneTilesVisibility();
-}`;
+
+const DISPLAYABLE_IMAGE_CACHE = new Map();
+const HOTBAR_MACRO_ENSURE_QUEUES = new Map();
+
+function t(key, fallback, data = null) {
+  const localized = data
+    ? game?.i18n?.format?.(key, data)
+    : game?.i18n?.localize?.(key);
+  if (localized && localized !== key) return localized;
+  return fallback;
+}
+
+function escapeHtml(value) {
+  const raw = String(value ?? "");
+  if (foundry.utils?.escapeHTML) return foundry.utils.escapeHTML(raw);
+  return raw.replace(/[&<>\"']/g, chr => (
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#039;" }[chr] || chr)
+  ));
+}
+
 function getModuleTargetVersion() {
   const module = game.modules?.get?.(MODULE_ID);
   return String(module?.version || "0.0.0");
@@ -50,48 +56,21 @@ function clampSlotMigrationValue(value, fallback) {
 function getMigrationSteps() {
   return [
     {
-      version: "1.0.15",
-      label: "Sanitize macro slot settings",
+      version: "2.0.0",
+      label: "Sanitize destiny macro slot",
       run: async ({ getSetting, setSetting, logger }) => {
-        const updates = [];
-        const gmSlot = clampSlotMigrationValue(getSetting(SETTING_GM_MACRO_SLOT), GM_MACRO_SLOT_DEFAULT);
-        if (gmSlot !== Number(getSetting(SETTING_GM_MACRO_SLOT))) {
-          updates.push({ key: SETTING_GM_MACRO_SLOT, value: gmSlot });
+        const currentSlot = getSetting(SETTING_GM_MACRO_SLOT);
+        const nextSlot = clampSlotMigrationValue(currentSlot, GM_MACRO_SLOT_DEFAULT);
+        if (nextSlot !== Number(currentSlot)) {
+          await setSetting(SETTING_GM_MACRO_SLOT, nextSlot);
         }
 
-        const tileSlot = clampSlotMigrationValue(getSetting(SETTING_TILE_MACRO_SLOT), TILE_MACRO_SLOT_DEFAULT);
-        if (tileSlot !== Number(getSetting(SETTING_TILE_MACRO_SLOT))) {
-          updates.push({ key: SETTING_TILE_MACRO_SLOT, value: tileSlot });
-        }
-
-        for (const update of updates) {
-          await setSetting(update.key, update.value);
-        }
-
-        logger.info("slot-sanitization", { updated: updates.map(update => update.key) });
+        logger.info("destiny-slot-sanitized", {
+          updated: nextSlot !== Number(currentSlot) ? [SETTING_GM_MACRO_SLOT] : []
+        });
       }
     }
   ];
-}
-
-const PROCESSED_REQUESTS = new Map();
-const DISPLAYABLE_IMAGE_CACHE = new Map();
-const HOTBAR_MACRO_ENSURE_QUEUES = new Map();
-
-function t(key, fallback, data = null) {
-  const localized = data
-    ? game?.i18n?.format?.(key, data)
-    : game?.i18n?.localize?.(key);
-  if (localized && localized !== key) return localized;
-  return fallback;
-}
-
-function escapeHtml(value) {
-  const raw = String(value ?? "");
-  if (foundry.utils?.escapeHTML) return foundry.utils.escapeHTML(raw);
-  return raw.replace(/[&<>"']/g, chr => (
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#039;" }[chr] || chr)
-  ));
 }
 
 function queueHotbarMacroEnsureTask(queueKey, task) {
@@ -115,41 +94,6 @@ function queueHotbarMacroEnsureTask(queueKey, task) {
   return tracked;
 }
 
-function rememberRequest(requestId) {
-  const id = String(requestId || "").trim();
-  if (!id) return;
-  const now = Date.now();
-  PROCESSED_REQUESTS.set(id, now);
-  for (const [key, value] of PROCESSED_REQUESTS.entries()) {
-    if (now - value > REQUEST_RETENTION_MS) PROCESSED_REQUESTS.delete(key);
-  }
-}
-
-function wasRequestProcessed(requestId) {
-  const id = String(requestId || "").trim();
-  if (!id) return false;
-  return PROCESSED_REQUESTS.has(id);
-}
-
-function buildScopedRequestId(scope, requestId) {
-  const rawScope = String(scope || "").trim();
-  const rawId = String(requestId || "").trim();
-  if (!rawScope || !rawId) return "";
-  return `${rawScope}:${rawId}`;
-}
-
-function rememberScopedRequest(scope, requestId) {
-  const scopedId = buildScopedRequestId(scope, requestId);
-  if (!scopedId) return;
-  rememberRequest(scopedId);
-}
-
-function wasScopedRequestProcessed(scope, requestId) {
-  const scopedId = buildScopedRequestId(scope, requestId);
-  if (!scopedId) return false;
-  return wasRequestProcessed(scopedId);
-}
-
 function normalizeVoyanceAnswer(value) {
   const normalized = String(value || "").trim().toLowerCase();
   return normalized === "oui" ? "oui" : "non";
@@ -158,6 +102,7 @@ function normalizeVoyanceAnswer(value) {
 async function canDisplayImageSource(src) {
   const candidate = String(src || "").trim();
   if (!candidate) return false;
+
   return new Promise(resolve => {
     const img = new Image();
     const done = ok => {
@@ -177,12 +122,14 @@ function pruneDisplayableImageCache(now = Date.now()) {
       DISPLAYABLE_IMAGE_CACHE.delete(src);
     }
   }
+
   if (DISPLAYABLE_IMAGE_CACHE.size <= IMAGE_DISPLAY_CACHE_MAX) return;
+
   const overflow = DISPLAYABLE_IMAGE_CACHE.size - IMAGE_DISPLAY_CACHE_MAX;
-  const oldest = Array.from(DISPLAYABLE_IMAGE_CACHE.entries())
+  const oldestEntries = Array.from(DISPLAYABLE_IMAGE_CACHE.entries())
     .sort((a, b) => a[1] - b[1])
     .slice(0, overflow);
-  for (const [src] of oldest) DISPLAYABLE_IMAGE_CACHE.delete(src);
+  for (const [src] of oldestEntries) DISPLAYABLE_IMAGE_CACHE.delete(src);
 }
 
 function rememberDisplayableImageSource(src) {
@@ -195,6 +142,7 @@ function rememberDisplayableImageSource(src) {
 function isDisplayableImageSourceCached(src) {
   const candidate = String(src || "").trim();
   if (!candidate) return false;
+
   pruneDisplayableImageCache();
   const timestamp = DISPLAYABLE_IMAGE_CACHE.get(candidate);
   if (!Number.isFinite(timestamp)) return false;
@@ -214,6 +162,7 @@ async function canDisplayImageSourceWithRetry(src, retryDelays = IMAGE_DISPLAY_R
   const candidate = String(src || "").trim();
   if (!candidate) return false;
   if (isDisplayableImageSourceCached(candidate)) return true;
+
   for (const delay of retryDelays) {
     if (delay > 0) await waitMs(delay);
     if (await canDisplayImageSource(candidate)) {
@@ -221,9 +170,9 @@ async function canDisplayImageSourceWithRetry(src, retryDelays = IMAGE_DISPLAY_R
       return true;
     }
   }
+
   return false;
 }
-
 
 function buildVoyanceChatCardContent(payload = {}) {
   const answer = normalizeVoyanceAnswer(payload.answer);
@@ -235,7 +184,7 @@ function buildVoyanceChatCardContent(payload = {}) {
   const hasBackground = Boolean(payload.hasBackground && payload.backgroundSrc);
   const backgroundSrc = hasBackground ? String(payload.backgroundSrc).trim() : "";
 
-  const title = t("BJD.Chat.Title", "Automate de voyance");
+  const title = t("BJD.Chat.Title", "Oracle du destin");
   const resultLabel = t("BJD.Chat.ResultLabel", "Resultat");
   const successLabel = t("BJD.Chat.Success", "oui");
   const failureLabel = t("BJD.Chat.Failure", "non");
@@ -297,6 +246,7 @@ async function postVoyanceChatCard(payload = {}) {
   };
   const roll = payload.roll;
   let message = null;
+
   if (roll && typeof roll.toMessage === "function") {
     try {
       message = await roll.toMessage(messageData, { create: true });
@@ -304,15 +254,16 @@ async function postVoyanceChatCard(payload = {}) {
       console.warn(`[${MODULE_ID}] roll.toMessage failed, fallback to ChatMessage.create`, error);
     }
   }
+
   if (!message) {
     message = await ChatMessage.create({ ...messageData, content });
   }
+
   return {
     requestId,
     messageId: String(message?.id || "")
   };
 }
-
 
 async function rollJetDestin(options = {}) {
   try {
@@ -330,7 +281,7 @@ async function rollJetDestin(options = {}) {
       formula,
       total,
       threshold,
-      backgroundSrc: options.backgroundSrc,
+      backgroundSrc: options.backgroundSrc
     });
 
     return {
@@ -347,59 +298,6 @@ async function rollJetDestin(options = {}) {
   }
 }
 
-function getCurrentViewedScene() {
-  return canvas?.scene || game.scenes?.current || null;
-}
-
-function getNextTileHiddenState(scene) {
-  const previousState = scene?.getFlag?.(MODULE_ID, TILE_VISIBILITY_STATE_FLAG);
-  if (typeof previousState !== "boolean") return false; // First click: show all tiles.
-  return !previousState;
-}
-
-async function toggleCurrentSceneTilesVisibility() {
-  if (!game.user?.isGM) {
-    ui.notifications?.warn(t("BJD.Notify.GMOnly", "Seul un GM peut modifier la visibilite de toutes les tuiles."));
-    return null;
-  }
-
-  const scene = getCurrentViewedScene();
-  if (!scene) {
-    ui.notifications?.warn(t("BJD.Notify.NoActiveScene", "Aucune scene active trouvee."));
-    return null;
-  }
-
-  const tileDocs = scene.tiles?.contents || [];
-  const targetHidden = getNextTileHiddenState(scene);
-
-  const updates = tileDocs
-    .filter(tile => Boolean(tile.hidden) !== targetHidden)
-    .map(tile => ({
-      _id: tile.id,
-      hidden: targetHidden
-    }));
-
-  if (updates.length > 0) {
-    // Batch document updates keep Foundry sync and history behavior for scene changes.
-    await scene.updateEmbeddedDocuments("Tile", updates);
-  }
-
-  await scene.setFlag(MODULE_ID, TILE_VISIBILITY_STATE_FLAG, targetHidden);
-
-  const notificationKey = targetHidden ? "BJD.Notify.TilesHidden" : "BJD.Notify.TilesShown";
-  const fallback = targetHidden
-    ? "Toutes les tuiles de la scene sont maintenant cachees."
-    : "Toutes les tuiles de la scene sont maintenant visibles.";
-  ui.notifications?.info(t(notificationKey, fallback));
-
-  return {
-    sceneId: scene.id,
-    hidden: targetHidden,
-    totalTiles: tileDocs.length,
-    updatedTiles: updates.length
-  };
-}
-
 function isGmMacroAutomationEnabled() {
   return Boolean(game.settings?.get?.(MODULE_ID, SETTING_ENABLE_GM_MACRO));
 }
@@ -407,17 +305,6 @@ function isGmMacroAutomationEnabled() {
 function getConfiguredGmMacroSlot() {
   const rawValue = Number(game.settings?.get?.(MODULE_ID, SETTING_GM_MACRO_SLOT));
   if (!Number.isFinite(rawValue)) return GM_MACRO_SLOT_DEFAULT;
-  const normalized = Math.floor(rawValue);
-  return Math.max(GM_MACRO_SLOT_MIN, Math.min(GM_MACRO_SLOT_MAX, normalized));
-}
-
-function isTileMacroAutomationEnabled() {
-  return Boolean(game.settings?.get?.(MODULE_ID, SETTING_ENABLE_TILE_MACRO));
-}
-
-function getConfiguredTileMacroSlot() {
-  const rawValue = Number(game.settings?.get?.(MODULE_ID, SETTING_TILE_MACRO_SLOT));
-  if (!Number.isFinite(rawValue)) return TILE_MACRO_SLOT_DEFAULT;
   const normalized = Math.floor(rawValue);
   return Math.max(GM_MACRO_SLOT_MIN, Math.min(GM_MACRO_SLOT_MAX, normalized));
 }
@@ -460,15 +347,12 @@ async function detachManagedMacroFromHotbar() {
   const macro = findManagedJetDestinMacro();
   const macroId = String(macro?.id || "").trim();
   if (!macroId) return;
-
-  const slotsToClear = getAssignedMacroSlots(macroId);
-
-  await clearUserHotbarSlots(slotsToClear);
+  await clearUserHotbarSlots(getAssignedMacroSlots(macroId));
 }
 
 function findManagedJetDestinMacro() {
   const macros = game.macros?.contents || [];
-  const byFlag = macros.find(macro => macro.getFlag(MODULE_ID, GM_MACRO_FLAG) === true);
+  const byFlag = macros.find(macro => macro?.getFlag?.(MODULE_ID, GM_MACRO_FLAG) === true);
   if (byFlag) return byFlag;
 
   return macros.find(macro => (
@@ -503,58 +387,6 @@ async function getOrCreateJetDestinMacro() {
     flags: {
       [MODULE_ID]: {
         [GM_MACRO_FLAG]: true
-      }
-    }
-  });
-}
-
-async function detachManagedTileMacroFromHotbar() {
-  const macro = findManagedTileVisibilityMacro();
-  const macroId = String(macro?.id || "").trim();
-  if (!macroId) return;
-
-  const slotsToClear = getAssignedMacroSlots(macroId);
-  await clearUserHotbarSlots(slotsToClear);
-}
-
-function findManagedTileVisibilityMacro() {
-  const macros = game.macros?.contents || [];
-  const byFlag = macros.find(macro => macro.getFlag(MODULE_ID, TILE_MACRO_FLAG) === true);
-  if (byFlag) return byFlag;
-
-  return macros.find(macro => (
-    macro?.type === "script"
-    && macro?.name === TILE_MACRO_NAME
-    && String(macro?.command || "").includes(`game.modules.get("${MODULE_ID}")`)
-    && String(macro?.command || "").includes("toggleCurrentSceneTilesVisibility")
-  ));
-}
-
-async function getOrCreateTileVisibilityMacro() {
-  let macro = findManagedTileVisibilityMacro();
-  if (macro) {
-    const updates = {};
-    if (macro.name !== TILE_MACRO_NAME) updates.name = TILE_MACRO_NAME;
-    if (macro.command !== TILE_MACRO_COMMAND) updates.command = TILE_MACRO_COMMAND;
-    if (macro.img !== TILE_MACRO_ICON) updates.img = TILE_MACRO_ICON;
-    if (Object.keys(updates).length > 0) {
-      macro = await macro.update(updates);
-    }
-
-    if (macro.getFlag(MODULE_ID, TILE_MACRO_FLAG) !== true) {
-      await macro.setFlag(MODULE_ID, TILE_MACRO_FLAG, true);
-    }
-    return macro;
-  }
-
-  return Macro.create({
-    name: TILE_MACRO_NAME,
-    type: "script",
-    img: TILE_MACRO_ICON,
-    command: TILE_MACRO_COMMAND,
-    flags: {
-      [MODULE_ID]: {
-        [TILE_MACRO_FLAG]: true
       }
     }
   });
@@ -597,49 +429,8 @@ async function ensureGmHotbarMacro(options = {}) {
   }
 }
 
-async function ensureTileVisibilityHotbarMacro(options = {}) {
-  if (!game.user?.isGM) return;
-  const forceTargetSlot = Boolean(options.forceTargetSlot);
-
-  try {
-    if (!isTileMacroAutomationEnabled()) {
-      await detachManagedTileMacroFromHotbar();
-      return;
-    }
-
-    const macro = await getOrCreateTileVisibilityMacro();
-    if (!macro) return;
-
-    const targetSlot = getConfiguredTileMacroSlot();
-    const macroId = String(macro.id || "").trim();
-    const assignedSlots = getAssignedMacroSlots(macroId);
-
-    if (!forceTargetSlot && assignedSlots.length > 0 && !assignedSlots.includes(targetSlot)) {
-      const currentSlot = assignedSlots[0];
-      if (currentSlot !== targetSlot) {
-        await game.settings.set(MODULE_ID, SETTING_TILE_MACRO_SLOT, currentSlot);
-      }
-      return;
-    }
-
-    const slotsToClear = assignedSlots.filter(slot => slot !== targetSlot);
-    await clearUserHotbarSlots(slotsToClear);
-
-    const currentSlotMacroId = String(game.user?.hotbar?.[targetSlot] || "").trim();
-    if (currentSlotMacroId === macroId) return;
-
-    await game.user.assignHotbarMacro(macro, targetSlot);
-  } catch (error) {
-    console.error(`[${MODULE_ID}] failed to ensure tile visibility hotbar macro`, error);
-  }
-}
-
 function scheduleEnsureGmHotbarMacro(options = {}) {
   return queueHotbarMacroEnsureTask("gm", () => ensureGmHotbarMacro(options));
-}
-
-function scheduleEnsureTileVisibilityHotbarMacro(options = {}) {
-  return queueHotbarMacroEnsureTask("tile", () => ensureTileVisibilityHotbarMacro(options));
 }
 
 function getRenderedChatMessageRoot(html) {
@@ -664,7 +455,7 @@ function registerModuleSettings() {
 
   game.settings.register(MODULE_ID, SETTING_ENABLE_GM_MACRO, {
     name: t("BJD.Settings.EnableGmMacro.Name", "Activer la macro automatique du destin"),
-    hint: t("BJD.Settings.EnableGmMacro.Hint", "Cree ou met a jour la macro et l'attribue automatiquement au slot configure."),
+    hint: t("BJD.Settings.EnableGmMacro.Hint", "Cree ou met a jour la macro du destin et l'attribue automatiquement au slot configure."),
     scope: "world",
     config: true,
     type: Boolean,
@@ -676,8 +467,8 @@ function registerModuleSettings() {
   });
 
   game.settings.register(MODULE_ID, SETTING_GM_MACRO_SLOT, {
-    name: t("BJD.Settings.GmMacroSlot.Name", "Slot de la macro GM"),
-    hint: t("BJD.Settings.GmMacroSlot.Hint", "Numero de slot (1 a 50) dans la hotbar GM pour attribuer la macro."),
+    name: t("BJD.Settings.GmMacroSlot.Name", "Slot de la macro du destin"),
+    hint: t("BJD.Settings.GmMacroSlot.Hint", "Numero de slot (1 a 50) dans la hotbar GM pour attribuer la macro du destin."),
     scope: "world",
     config: true,
     type: Number,
@@ -687,46 +478,15 @@ function registerModuleSettings() {
       await scheduleEnsureGmHotbarMacro({ forceTargetSlot: true });
     }
   });
-
-  game.settings.register(MODULE_ID, SETTING_ENABLE_TILE_MACRO, {
-    name: t("BJD.Settings.EnableTileMacro.Name", "Activer la macro de visibilite des tuiles"),
-    hint: t("BJD.Settings.EnableTileMacro.Hint", "Cree ou met a jour automatiquement la macro de toggle des tuiles et l'assigne a la hotbar du GM."),
-    scope: "world",
-    config: true,
-    type: Boolean,
-    default: true,
-    onChange: async () => {
-      if (!game.ready || !game.user?.isGM) return;
-      await scheduleEnsureTileVisibilityHotbarMacro({ forceTargetSlot: true });
-    }
-  });
-
-  game.settings.register(MODULE_ID, SETTING_TILE_MACRO_SLOT, {
-    name: t("BJD.Settings.TileMacroSlot.Name", "Slot hotbar macro tuiles"),
-    hint: t("BJD.Settings.TileMacroSlot.Hint", "Choisir le slot de hotbar (1 a 50) pour la macro de toggle des tuiles."),
-    scope: "world",
-    config: true,
-    type: Number,
-    default: TILE_MACRO_SLOT_DEFAULT,
-    onChange: async () => {
-      if (!game.ready || !game.user?.isGM) return;
-      await scheduleEnsureTileVisibilityHotbarMacro({ forceTargetSlot: true });
-    }
-  });
-
 }
 
 Hooks.once("init", () => {
   registerModuleSettings();
 
-  const api = {
-    rollJetDestin,
-    toggleCurrentSceneTilesVisibility
-  };
-
+  const api = { rollJetDestin };
   const module = game.modules?.get?.(MODULE_ID);
   if (module) module.api = api;
-  globalThis.bloodmanJetDestin = api;
+  globalThis.bmOracleDestin = api;
 });
 
 Hooks.once("ready", async () => {
@@ -739,10 +499,10 @@ Hooks.once("ready", async () => {
     });
   } catch (error) {
     console.error(`[${MODULE_ID}] migration failed`, error);
-    ui.notifications?.error("Migration Bloodman interrompue. Consultez la console.");
+    ui.notifications?.error("Migration bm-oracle-destin interrompue. Consultez la console.");
   }
+
   await scheduleEnsureGmHotbarMacro();
-  await scheduleEnsureTileVisibilityHotbarMacro();
 });
 
 Hooks.on("renderChatMessage", (message, html) => {
@@ -752,8 +512,7 @@ Hooks.on("renderChatMessage", (message, html) => {
   const flagValue = message?.getFlag?.(MODULE_ID, VOYANCE_CHAT_CARD_FLAG);
   const isFlaggedVoyanceCard = Boolean(flagValue ?? message?.flags?.[MODULE_ID]?.[VOYANCE_CHAT_CARD_FLAG]);
   const hasVoyanceMarkup = Boolean(root.querySelector?.(".bjd-voyance-chat-card"));
-  const isVoyanceCard = isFlaggedVoyanceCard || hasVoyanceMarkup;
-  if (!isVoyanceCard) return;
+  if (!isFlaggedVoyanceCard && !hasVoyanceMarkup) return;
 
   root.classList.add("bjd-voyance-chat-message");
   root.style.setProperty("background", "#05070d", "important");
@@ -762,6 +521,5 @@ Hooks.on("renderChatMessage", (message, html) => {
 });
 
 export {
-  rollJetDestin,
-  toggleCurrentSceneTilesVisibility
+  rollJetDestin
 };

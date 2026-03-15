@@ -1,6 +1,6 @@
-const api = game.modules.get("bm-gestion-macros")?.api;
+const api = game.modules.get("bm-oracle-destin")?.api;
 if (!api || typeof api.rollJetDestin !== "function") {
-  ui.notifications?.warn("Module bm-gestion-macros inactif ou API indisponible.");
+  ui.notifications?.warn("Module bm-oracle-destin inactif ou API indisponible.");
 } else {
   await api.rollJetDestin();
 }

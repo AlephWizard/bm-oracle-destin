@@ -1,8 +1,8 @@
 {
-  "id": "bm-gestion-macros",
-  "title": "bm-gestion-macros",
-  "description": "Module Foundry dedie aux macros Bloodman (destin, tuiles).",
-  "version": "1.0.0",
+  "id": "bm-oracle-destin",
+  "title": "bm-oracle-destin",
+  "description": "Module Foundry dedie a la macro automatique du destin Bloodman.",
+  "version": "2.0.0",
   "compatibility": {
     "minimum": "13",
     "verified": "13"
