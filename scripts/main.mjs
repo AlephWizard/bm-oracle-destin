@@ -25,6 +25,14 @@ if (!api || typeof api.rollJetDestin !== "function") {
 const DISPLAYABLE_IMAGE_CACHE = new Map();
 const HOTBAR_MACRO_ENSURE_QUEUES = new Map();
 
+function createRoll(formula, options = undefined) {
+  const RollClass = globalThis.foundry?.dice?.Roll ?? globalThis.Roll ?? null;
+  if (typeof RollClass !== "function") {
+    throw new Error("Foundry Roll API is not available.");
+  }
+  return options === undefined ? new RollClass(formula) : new RollClass(formula, options);
+}
+
 function t(key, fallback, data = null) {
   const localized = data
     ? game?.i18n?.format?.(key, data)
@@ -271,7 +279,7 @@ async function rollJetDestin(options = {}) {
     const thresholdRaw = Number(options.threshold);
     const threshold = Number.isFinite(thresholdRaw) ? Math.max(1, Math.floor(thresholdRaw)) : 10;
 
-    const roll = await new Roll(formula).evaluate({ async: true });
+    const roll = await createRoll(formula).evaluate({ async: true });
     const total = Number(roll.total || 0);
     const answer = total <= threshold ? "oui" : "non";
 
@@ -505,7 +513,7 @@ Hooks.once("ready", async () => {
   await scheduleEnsureGmHotbarMacro();
 });
 
-Hooks.on("renderChatMessage", (message, html) => {
+function styleVoyanceChatMessage(message, html) {
   const root = getRenderedChatMessageRoot(html);
   if (!root) return;
 
@@ -518,7 +526,14 @@ Hooks.on("renderChatMessage", (message, html) => {
   root.style.setProperty("background", "#05070d", "important");
   root.style.setProperty("border", "1px solid #000", "important");
   root.style.setProperty("color", "#e7ecf7", "important");
-});
+}
+
+const foundryGeneration = Number(globalThis.game?.release?.generation || globalThis.release?.generation || 0);
+if (foundryGeneration >= 14) {
+  Hooks.on("renderChatMessageHTML", styleVoyanceChatMessage);
+} else {
+  Hooks.on("renderChatMessage", styleVoyanceChatMessage);
+}
 
 export {
   rollJetDestin
