@@ -528,12 +528,10 @@ function styleVoyanceChatMessage(message, html) {
   root.style.setProperty("color", "#e7ecf7", "important");
 }
 
-const foundryGeneration = Number(globalThis.game?.release?.generation || globalThis.release?.generation || 0);
-if (foundryGeneration >= 14) {
-  Hooks.on("renderChatMessageHTML", styleVoyanceChatMessage);
-} else {
-  Hooks.on("renderChatMessage", styleVoyanceChatMessage);
-}
+Hooks.once("init", () => {
+  const foundryGeneration = Number(globalThis.game?.release?.generation || globalThis.release?.generation || 0);
+  Hooks.on(foundryGeneration >= 14 ? "renderChatMessageHTML" : "renderChatMessage", styleVoyanceChatMessage);
+});
 
 export {
   rollJetDestin
