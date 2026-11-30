@@ -1,191 +1,112 @@
-﻿.bjd-voyance-chat-card {
-  border: 1px solid #05070d;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #070a12;
-  box-shadow: 0 14px 32px rgba(4, 7, 12, 0.34);
-  margin: 0;
-}
-
-.bjd-voyance-chat-card-media {
-  position: relative;
-  min-height: 176px;
-  isolation: isolate;
-}
-
-.bjd-voyance-chat-card-bg-fallback {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 34% 22%, rgba(243, 228, 158, 0.3), rgba(67, 26, 94, 0.48) 58%),
-    radial-gradient(circle at 73% 73%, rgba(79, 161, 255, 0.26), rgba(15, 19, 31, 0.92));
-}
-
-.bjd-voyance-chat-card-bg-image {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-}
-
-.bjd-voyance-chat-card-overlay {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(8, 10, 16, 0.2), rgba(8, 10, 16, 0.7)),
-    linear-gradient(0deg, rgba(8, 10, 16, 0.8), rgba(8, 10, 16, 0.24));
-}
-
-.bjd-voyance-chat-card-body {
-  position: relative;
-  z-index: 2;
-  padding: 14px;
-  color: #f5f7fb;
-}
-
-.bjd-voyance-chat-card-title,
-.bjd-voyance-chat-card-result-label,
-.bjd-voyance-chat-card-result-value {
-  margin: 0;
-}
-
-.bjd-voyance-chat-card-title {
-  font-size: 0.76rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(228, 236, 255, 0.86);
-}
-
-.bjd-voyance-chat-card-result-label {
-  margin-top: 8px;
-  font-size: 0.82rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: rgba(228, 236, 255, 0.82);
-}
-
-.bjd-voyance-chat-card-result-value {
-  margin-top: 3px;
-  font-size: clamp(1.2rem, 2.2vw, 1.5rem);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.bjd-voyance-chat-card.is-success .bjd-voyance-chat-card-result-value {
-  color: #9de4a7;
-  text-shadow: 0 0 12px rgba(95, 199, 118, 0.45);
-}
-
-.bjd-voyance-chat-card.is-failure .bjd-voyance-chat-card-result-value {
-  color: #ff9f93;
-  text-shadow: 0 0 12px rgba(255, 112, 112, 0.45);
-}
-
-.bjd-voyance-chat-card-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 12px;
-  border-top: 1px solid rgba(138, 160, 200, 0.2);
-  background: rgba(9, 12, 19, 0.92);
-}
-
-.bjd-voyance-chat-card-meta-item {
-  font-size: 0.78rem;
-  color: rgba(225, 233, 248, 0.94);
-}
+/* Fortune-telling automaton in the chat (mockup): dark card in the Bloodman chat style, small
+   "destin" label and title on the left of the header, time and delete on the right, the automaton
+   picture, then OUI or NON in large letters. The message header is a grid; the card inside the
+   flavor uses display: contents so its parts land in that grid. */
 
 #chat-log .chat-message.bjd-voyance-chat-message,
-#chat-log .message.bjd-voyance-chat-message {
-  border: 1px solid #000;
-  background: #05070d;
-  color: #e7ecf7;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
-    0 8px 16px rgba(0, 0, 0, 0.38);
-}
-
-#chat-log .chat-message.bjd-voyance-chat-message .message-header,
-#chat-log .message.bjd-voyance-chat-message .message-header {
-  color: #d8deeb;
-}
-
-#chat-log .chat-message.bjd-voyance-chat-message .message-sender,
-#chat-log .chat-message.bjd-voyance-chat-message .message-metadata,
-#chat-log .message.bjd-voyance-chat-message .message-sender,
-#chat-log .message.bjd-voyance-chat-message .message-metadata {
-  color: #d8deeb;
-}
-
-#chat-log .chat-message.bjd-voyance-chat-message .message-content,
-#chat-log .message.bjd-voyance-chat-message .message-content {
-  margin-top: 6px;
+.chat-message.bjd-voyance-chat-message {
+  margin: 0 0 8px;
   padding: 0;
-  background: transparent;
+  overflow: hidden;
   border: 0;
-}
-
-#chat-log .chat-message.bjd-voyance-chat-message .dice-roll,
-#chat-log .message.bjd-voyance-chat-message .dice-roll {
-  margin-top: 8px;
-  color: #e7ecf7;
-}
-
-@media (max-width: 560px) {
-  .bjd-voyance-chat-card-media {
-    min-height: 146px;
-  }
-}
-
-
-/* ---------- Bloodman look (system design tokens), on top of the layout above ---------- */
-
-.bjd-voyance-chat-card {
-  border-color: #000;
   border-radius: 6px;
-  font-family: var(--bm-ds-font, "Oswald", sans-serif);
+  background: linear-gradient(180deg, #2c2236 0%, #17141c 46%, #0b0b0d 100%);
+  color: #fff;
+  font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  box-shadow: none;
 }
 
-.bjd-voyance-chat-card-title,
-.bjd-voyance-chat-card-result-label {
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--bm-ds-label, #bfc5cc);
-}
-
-.bjd-voyance-chat-card-result-value {
-  font-family: var(--bm-ds-font-logo, "Montserrat", sans-serif);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.bjd-voyance-chat-card.is-success .bjd-voyance-chat-card-result-value {
-  color: #59f184;
-}
-
-.bjd-voyance-chat-card.is-failure .bjd-voyance-chat-card-result-value {
-  color: #f55656;
-}
-
-.bjd-voyance-chat-card-meta {
-  border-top-color: var(--bm-ds-border, #393d43);
-  background: var(--bm-ds-bg, #0e0f11);
-}
-
-.bjd-voyance-chat-card-meta-item {
-  color: var(--bm-ds-muted, #a0a3a9);
-}
-
-.bjd-voyance-chat-card-meta-item strong {
+.chat-message.bjd-voyance-chat-message .message-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 8px;
+  margin: 0;
+  padding: 10px 10px 0;
+  border: 0;
+  background: transparent;
   color: #fff;
 }
 
-#chat-log .message.bjd-voyance-chat-message {
-  border-radius: 6px;
-  font-family: var(--bm-ds-font, "Oswald", sans-serif);
+.chat-message.bjd-voyance-chat-message .message-header .message-sender {
+  display: none;
+}
+
+.chat-message.bjd-voyance-chat-message .message-header .message-metadata {
+  grid-column: 2;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 11px;
+  color: #fff;
+}
+
+.chat-message.bjd-voyance-chat-message .message-header .message-metadata :is(time, a, i) {
+  color: #fff;
+}
+
+.chat-message.bjd-voyance-chat-message .message-header .flavor-text,
+.chat-message.bjd-voyance-chat-message .bjd-voyance-chat-card {
+  display: contents;
+}
+
+.bjd-voyance-chat-card-head {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.bjd-voyance-chat-card-kicker {
+  font-size: 10px;
+  color: #8a8790;
+}
+
+.bjd-voyance-chat-card-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.bjd-voyance-chat-card-media {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  margin: 8px 0 0;
+}
+
+.bjd-voyance-chat-card-image {
+  display: block;
+  width: 92%;
+  max-width: 300px;
+  height: auto;
+  margin: 0 auto;
+  border: 0;
+  object-fit: contain;
+}
+
+.bjd-voyance-chat-card-result {
+  grid-column: 1 / -1;
+  margin: 0 -10px;
+  padding: 6px 10px 12px;
+  background: linear-gradient(180deg, rgba(11, 11, 13, 0) 0%, #0b0b0d 45%);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  color: #fff;
+  cursor: help;
+}
+
+/* The dice roll stays in the message (3D dice, details) but is not shown on the card. */
+.chat-message.bjd-voyance-chat-message .message-content {
+  display: none;
 }

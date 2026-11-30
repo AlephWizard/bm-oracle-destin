@@ -182,6 +182,9 @@ async function canDisplayImageSourceWithRetry(src, retryDelays = IMAGE_DISPLAY_R
   return false;
 }
 
+// Chat card of the fortune-telling automaton (mockup): small "destin" label and title in the
+// message header, the automaton picture, then OUI or NON in large letters. The roll details stay
+// in a tooltip on the answer.
 function buildVoyanceChatCardContent(payload = {}) {
   const answer = normalizeVoyanceAnswer(payload.answer);
   const formula = String(payload.formula || "1d20").trim() || "1d20";
@@ -192,40 +195,21 @@ function buildVoyanceChatCardContent(payload = {}) {
   const hasBackground = Boolean(payload.hasBackground && payload.backgroundSrc);
   const backgroundSrc = hasBackground ? String(payload.backgroundSrc).trim() : "";
 
-  const title = t("BJD.Chat.Title", "Oracle du destin");
-  const resultLabel = t("BJD.Chat.ResultLabel", "Resultat");
-  const successLabel = t("BJD.Chat.Success", "oui");
-  const failureLabel = t("BJD.Chat.Failure", "non");
-  const rollLabel = t("BJD.Chat.RollLabel", "Jet");
-  const totalLabel = t("BJD.Chat.TotalLabel", "Total");
-  const thresholdLabel = t("BJD.Chat.ThresholdLabel", "Seuil");
-
-  const escapedTitle = escapeHtml(title);
-  const escapedResultLabel = escapeHtml(resultLabel);
-  const escapedStatus = escapeHtml(answer === "oui" ? successLabel : failureLabel);
-  const escapedRollLabel = escapeHtml(rollLabel);
-  const escapedTotalLabel = escapeHtml(totalLabel);
-  const escapedThresholdLabel = escapeHtml(thresholdLabel);
-  const escapedFormula = escapeHtml(formula);
-  const escapedBackground = escapeHtml(backgroundSrc);
+  const kicker = t("BJD.Chat.Kicker", "destin");
+  const title = t("BJD.Chat.Title", "Automate de voyance");
+  const answerLabel = answer === "oui" ? t("BJD.Chat.Success", "oui") : t("BJD.Chat.Failure", "non");
+  const details = `${t("BJD.Chat.RollLabel", "Jet")} ${formula} : ${total} (${t("BJD.Chat.ThresholdLabel", "Seuil")} ${threshold})`;
 
   return `
     <article class="bjd-voyance-chat-card ${answer === "oui" ? "is-success" : "is-failure"}">
+      <div class="bjd-voyance-chat-card-head">
+        <span class="bjd-voyance-chat-card-kicker">${escapeHtml(kicker)}</span>
+        <span class="bjd-voyance-chat-card-title">${escapeHtml(title)}</span>
+      </div>
       <div class="bjd-voyance-chat-card-media">
-        <div class="bjd-voyance-chat-card-bg-fallback" aria-hidden="true"></div>
-        ${hasBackground ? `<img class="bjd-voyance-chat-card-bg-image" src="${escapedBackground}" alt="${escapedTitle}" />` : ""}
-        <div class="bjd-voyance-chat-card-overlay" aria-hidden="true"></div>
-        <div class="bjd-voyance-chat-card-body">
-          <p class="bjd-voyance-chat-card-title">${escapedTitle}</p>
-          <p class="bjd-voyance-chat-card-result-label">${escapedResultLabel}</p>
-          <p class="bjd-voyance-chat-card-result-value">${escapedStatus}</p>
-        </div>
+        ${hasBackground ? `<img class="bjd-voyance-chat-card-image" src="${escapeHtml(backgroundSrc)}" alt="${escapeHtml(title)}" />` : ""}
       </div>
-      <div class="bjd-voyance-chat-card-meta">
-        <span class="bjd-voyance-chat-card-meta-item">${escapedRollLabel}: <strong>${escapedFormula}</strong></span>
-        <span class="bjd-voyance-chat-card-meta-item">${escapedTotalLabel}: <strong>${total}</strong></span>
-        <span class="bjd-voyance-chat-card-meta-item">${escapedThresholdLabel}: <strong>${threshold}</strong></span>
-      </div>
+      <p class="bjd-voyance-chat-card-result" data-tooltip="${escapeHtml(details)}">${escapeHtml(answerLabel)}</p>
     </article>
   `;
 }
@@ -522,10 +506,8 @@ function styleVoyanceChatMessage(message, html) {
   const hasVoyanceMarkup = Boolean(root.querySelector?.(".bjd-voyance-chat-card"));
   if (!isFlaggedVoyanceCard && !hasVoyanceMarkup) return;
 
+  // The look is in styles/destin.css (Bloodman chat card).
   root.classList.add("bjd-voyance-chat-message");
-  root.style.setProperty("background", "#05070d", "important");
-  root.style.setProperty("border", "1px solid #000", "important");
-  root.style.setProperty("color", "#e7ecf7", "important");
 }
 
 Hooks.once("init", () => {

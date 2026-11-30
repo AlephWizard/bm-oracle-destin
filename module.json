@@ -2,7 +2,7 @@
   "id": "bm-oracle-destin",
   "title": "bm-oracle-destin",
   "description": "Module Foundry dedie a la macro automatique du destin Bloodman.",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14.371"

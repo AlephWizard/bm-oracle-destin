@@ -1,13 +1,14 @@
 {
   "BJD": {
     "Chat": {
-      "Title": "Oracle du destin",
+      "Title": "Automate de voyance",
       "ResultLabel": "Resultat",
       "Success": "oui",
       "Failure": "non",
       "RollLabel": "Jet",
       "TotalLabel": "Total",
-      "ThresholdLabel": "Seuil"
+      "ThresholdLabel": "Seuil",
+      "Kicker": "destin"
     },
     "Settings": {
       "EnableGmMacro": {
@@ -24,4 +25,3 @@
     }
   }
 }
-
