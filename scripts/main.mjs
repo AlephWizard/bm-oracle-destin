@@ -279,7 +279,7 @@ async function rollJetDestin(options = {}) {
     const thresholdRaw = Number(options.threshold);
     const threshold = Number.isFinite(thresholdRaw) ? Math.max(1, Math.floor(thresholdRaw)) : 10;
 
-    const roll = await createRoll(formula).evaluate({ async: true });
+    const roll = await createRoll(formula).evaluate();
     const total = Number(roll.total || 0);
     const answer = total <= threshold ? "oui" : "non";
 
