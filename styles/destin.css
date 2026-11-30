@@ -141,3 +141,51 @@
   }
 }
 
+
+/* ---------- Bloodman look (system design tokens), on top of the layout above ---------- */
+
+.bjd-voyance-chat-card {
+  border-color: #000;
+  border-radius: 6px;
+  font-family: var(--bm-ds-font, "Oswald", sans-serif);
+}
+
+.bjd-voyance-chat-card-title,
+.bjd-voyance-chat-card-result-label {
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bm-ds-label, #bfc5cc);
+}
+
+.bjd-voyance-chat-card-result-value {
+  font-family: var(--bm-ds-font-logo, "Montserrat", sans-serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bjd-voyance-chat-card.is-success .bjd-voyance-chat-card-result-value {
+  color: #59f184;
+}
+
+.bjd-voyance-chat-card.is-failure .bjd-voyance-chat-card-result-value {
+  color: #f55656;
+}
+
+.bjd-voyance-chat-card-meta {
+  border-top-color: var(--bm-ds-border, #393d43);
+  background: var(--bm-ds-bg, #0e0f11);
+}
+
+.bjd-voyance-chat-card-meta-item {
+  color: var(--bm-ds-muted, #a0a3a9);
+}
+
+.bjd-voyance-chat-card-meta-item strong {
+  color: #fff;
+}
+
+#chat-log .message.bjd-voyance-chat-message {
+  border-radius: 6px;
+  font-family: var(--bm-ds-font, "Oswald", sans-serif);
+}
